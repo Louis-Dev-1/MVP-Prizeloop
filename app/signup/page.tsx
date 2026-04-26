@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -13,8 +13,23 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [checkingSession, setCheckingSession] = useState(true)
 
   const supabase = createClient()
+
+  // Check if user is already logged in
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session) {
+        router.push('/dashboard')
+      } else {
+        setCheckingSession(false)
+      }
+    }
+    
+    checkSession()
+  }, [router, supabase.auth])
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -57,17 +72,24 @@ export default function SignupPage() {
       if (error) {
         setError(error.message)
       } else if (data.user) {
-        setSuccess('Account created successfully! Please check your email to confirm your account.')
-        
-        // Clear form
-        setEmail('')
-        setPassword('')
-        setConfirmPassword('')
-        
-        // Redirect to login after 3 seconds
-        setTimeout(() => {
-          router.push('/login')
-        }, 3000)
+        // Check if email confirmation is required
+        if (data.session) {
+          // User is immediately logged in (no email confirmation required)
+          router.push('/dashboard')
+        } else {
+          // Email confirmation required
+          setSuccess('Account created successfully! Please check your email to confirm your account.')
+          
+          // Clear form
+          setEmail('')
+          setPassword('')
+          setConfirmPassword('')
+          
+          // Redirect to login after 3 seconds
+          setTimeout(() => {
+            router.push('/login')
+          }, 3000)
+        }
       }
     } catch (err: any) {
       if (err.message.includes('Failed to fetch')) {
@@ -78,6 +100,17 @@ export default function SignupPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Checking session...</p>
+        </div>
+      </div>
+    )
   }
 
   return (

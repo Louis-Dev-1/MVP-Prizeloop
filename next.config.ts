@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '2mb',
     },
   },
+  // Add timeout configurations
+  staticPageGenerationTimeout: 60,
+  // Empty turbopack config to silence warning
+  turbopack: {},
 };
 
 export default nextConfig;

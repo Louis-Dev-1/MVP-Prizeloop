@@ -31,12 +31,31 @@ export const updateSession = async (request: NextRequest) => {
             )
           },
         },
+        global: {
+          fetch: (url, options = {}) => {
+            return fetch(url, {
+              ...options,
+              signal: AbortSignal.timeout(5000), // 5 second timeout
+            })
+          },
+        },
       }
     )
 
-    // This will refresh session if expired - required for Server Components
-    // The `getUser` method is used in server components and API routes
-    await supabase.auth.getUser()
+    // Add timeout to getUser call
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Timeout')), 3000)
+    )
+    
+    try {
+      await Promise.race([
+        supabase.auth.getUser(),
+        timeoutPromise
+      ])
+    } catch (error) {
+      // Silently handle timeout in development
+      console.log('Auth check timeout (non-blocking)')
+    }
 
     return response
   } catch (e) {

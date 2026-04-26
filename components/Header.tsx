@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 
 export default function Header() {
   const [user, setUser] = useState<any>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
   
@@ -16,6 +17,20 @@ export default function Header() {
     const checkUser = async () => {
       const { data: { session } } = await supabase.auth.getSession()
       setUser(session?.user || null)
+      
+      if (session?.user) {
+        // Check if user is admin
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', session.user.id)
+          .single()
+        
+        setIsAdmin(profile?.role === 'admin')
+      } else {
+        setIsAdmin(false)
+      }
+      
       setLoading(false)
     }
 
@@ -24,6 +39,12 @@ export default function Header() {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user || null)
+      if (session?.user) {
+        // Re-check admin status
+        checkUser()
+      } else {
+        setIsAdmin(false)
+      }
     })
 
     return () => subscription.unsubscribe()
@@ -49,7 +70,7 @@ export default function Header() {
           <Link href="/" className="text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors">
             Home
           </Link>
-          <Link href="/#contests" className="text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors">
+          <Link href="/contests" className="text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors">
             Contests
           </Link>
           <Link href="/#how-it-works" className="text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors">
